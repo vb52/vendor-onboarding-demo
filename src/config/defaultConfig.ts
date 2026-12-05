@@ -36,7 +36,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     field({ id: 'hasAccount', label: '是否已有廠商帳號', type: 'boolean', group: 'needs', help: '選「否」會加入電腦帳號申請與需求單' }),
     field({ id: 'needAccess', label: '是否需要門禁', type: 'boolean', group: 'needs' }),
     field({ id: 'needAdo', label: '是否需要 ADO', type: 'boolean', group: 'needs' }),
-    field({ id: 'adoOrg', label: 'ADO 組織', type: 'text', group: 'needs', visibility: 'byRule', required: false, help: '例如 ctbc-ado' }),
+    field({ id: 'adoOrg', label: 'ADO 組織', type: 'text', group: 'needs', visibility: 'byRule', required: false, help: '例如 corp-ado' }),
     field({ id: 'adoProject', label: 'ADO 專案', type: 'text', group: 'needs', visibility: 'byRule', required: false, help: '例如 mobile-app' }),
     field({ id: 'adoAccount', label: 'ADO 帳號', type: 'text', group: 'needs', visibility: 'byRule', required: false, help: '尚無帳號時填「新申請」' }),
     field({ id: 'applicantName', label: '內部申請人姓名', type: 'text', group: 'applicant' }),
@@ -76,7 +76,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       id: 'devportal', name: '開發平台權限系統', loginUrl: 'https://dev-access.example.com/login',
       technical: { loginMethod: '沿用行政申請平台的登入狀態', runtime: '申請人電腦上的 Power Automate 桌面流程（示範）', timeoutSeconds: 120 },
       forms: [
-        { id: 'f-ado', itemId: 'ado', name: 'ADO 權限申請單', flowId: 'PA-VENDOR-004', applyUrl: 'https://dev-access.example.com/apply/ctbc-ado', mappings: [map('personName', '成員姓名', '[data-field="member"]'), map('personEmail', '成員信箱', '[data-field="mail"]'), map('adoOrg', '組織', '[data-field="org"]'), map('adoProject', '專案', '[data-field="project"]'), map('adoAccount', 'ADO 帳號', '[data-field="account"]'), map('adoForm', 'ADO組織人員申請表', '[data-field="file"]'), map('endDate', '權限到期日', '[data-field="until"]')] },
+        { id: 'f-ado', itemId: 'ado', name: 'ADO 權限申請單', flowId: 'PA-VENDOR-004', applyUrl: 'https://dev-access.example.com/apply/corp-ado', mappings: [map('personName', '成員姓名', '[data-field="member"]'), map('personEmail', '成員信箱', '[data-field="mail"]'), map('adoOrg', '組織', '[data-field="org"]'), map('adoProject', '專案', '[data-field="project"]'), map('adoAccount', 'ADO 帳號', '[data-field="account"]'), map('adoForm', 'ADO組織人員申請表', '[data-field="file"]'), map('endDate', '權限到期日', '[data-field="until"]')] },
       ],
     },
   ],

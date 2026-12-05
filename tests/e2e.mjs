@@ -34,7 +34,7 @@ try {
     await btn('首次進駐，自備電腦且需要 ADO', false).click();
     await see('還缺 3 項');
     await shot('02-missing');
-    await page.locator('.collect').getByLabel('ADO 組織').fill('ctbc-ado');
+    await page.locator('.collect').getByLabel('ADO 組織').fill('corp-ado');
     await page.locator('.collect').getByLabel('ADO 專案').fill('mobile-app');
     await btn('填好了').click();
     await see('還缺 1 項');

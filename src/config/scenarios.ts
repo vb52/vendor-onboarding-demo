@@ -49,7 +49,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 's-ado', title: '首次進駐，自備電腦且需要 ADO', person: '陳柏睿', vendor: '禾序數位（示範）', tags: ['新帳號', '門禁', 'ADO', '資安查核'],
     opening: '禾序數位的陳柏睿要來支援行動銀行專案，自備電腦，需要 ADO 權限。',
-    values: { ...APPLICANT_DEFAULTS, vendorName: '禾序數位（示範）', vendorCode: 'V30762', personName: '陳柏睿', personEmail: 'borui.chen@example.com', personPhone: '0900-000-276', startDate: dateFromToday(10), endDate: dateFromToday(190), desk: 'C-05', deviceType: '供應商自有設備', hasAccount: '否', needAccess: '是', needAdo: '是', adoOrg: 'ctbc-ado', adoProject: 'mobile-app', adoAccount: '新申請', consentLetter: demoFile('示範_同意信_陳柏睿.pdf'), ...demoDocs('陳柏睿', ['requestForm', 'accessForm', 'accessFormV1', 'adoForm', 'pcaCert', 'securityForm', 'trainingProof']) },
+    values: { ...APPLICANT_DEFAULTS, vendorName: '禾序數位（示範）', vendorCode: 'V30762', personName: '陳柏睿', personEmail: 'borui.chen@example.com', personPhone: '0900-000-276', startDate: dateFromToday(10), endDate: dateFromToday(190), desk: 'C-05', deviceType: '供應商自有設備', hasAccount: '否', needAccess: '是', needAdo: '是', adoOrg: 'corp-ado', adoProject: 'mobile-app', adoAccount: '新申請', consentLetter: demoFile('示範_同意信_陳柏睿.pdf'), ...demoDocs('陳柏睿', ['requestForm', 'accessForm', 'accessFormV1', 'adoForm', 'pcaCert', 'securityForm', 'trainingProof']) },
     leaveBlank: ['adoOrg', 'adoProject', 'securityForm'],
   },
   {
