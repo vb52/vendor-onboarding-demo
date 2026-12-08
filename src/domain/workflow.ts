@@ -48,6 +48,7 @@ export function itemProgress(app: Application, d: ItemDecision): { status: strin
     return p('人工待辦', '請供應商同仁完成查核並回報');
   }
   const form = app.fill?.forms.find((f) => f.itemId === d.itemId);
+  if (form?.state === 'skipped' && app.status !== 'needInfo' && app.status !== 'readyConfirm' && app.status !== 'preApproval') return p('已跳過代填', '由申請連結自行填寫並送出');
   switch (app.status) {
     case 'submitted': return p('已由本人送出', '等候既有簽核', true);
     case 'manual': return p(form?.state === 'saved' ? '已暫存' : '需要人工處理', '由維運窗口協助');

@@ -79,7 +79,7 @@ try {
   await step('重新整理後仍可接續', async () => { await page.reload(); await btn('確認更新文件').waitFor(); });
   await step('文件更新與通知', async () => {
     await btn('確認更新文件').click();
-    await btn('自行送出申請').waitFor();
+    await see('只是暫存，尚未送出');
     await btn('開啟文件（模擬）').click();
     await page.locator('.wiki .is-new').waitFor();
     await shot('09-wiki');
@@ -98,8 +98,7 @@ try {
   });
   await step('本人送出與主管通知', async () => {
     await page.getByLabel('輸入訊息').fill('給我申請連結'); await page.keyboard.press('Enter');
-    await page.locator('.apply-links a').first().click(); await see('模擬的申請頁面'); await shot('11b-links'); await btn('關閉視窗').click();
-    await btn('自行送出申請').click();
+    await page.locator('.apply-links a').last().click(); await see('目前為暫存，尚未送出'); await shot('11b-links');
     if (await btn('確認送出').isEnabled()) throw new Error('未勾選前不應可送出');
     await page.getByLabel('我已檢查草稿內容').check();
     await shot('12-submit-confirm');

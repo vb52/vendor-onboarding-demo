@@ -151,7 +151,7 @@ export async function resume(id: string) {
   if (app.status === 'draftSaved') {
     if (!app.docRuns.some((r) => ['pending', 'failed'].includes(r.phase))) await exclusive(id, '接續流程', () => afterDraftSaved(id));
   } else if (app.status === 'awaitReview') {
-    if (!has('review')) say(id, 'agent', '草稿已準備好，請檢查後自行送出。', { type: 'review' });
+    if (!has('review')) say(id, 'agent', '草稿已暫存，尚未送出。請檢查後開啟申請連結，在申請系統內確認送出。', { type: 'review' });
   } else if (app.status === 'submitted') {
     await exclusive(id, '接續流程', () => afterSubmitted(id));
   } else if (PROMPTED.includes(app.status) && (!last || last.from === 'user' || !last.card)) {
@@ -315,7 +315,25 @@ export const login = (id: string, employeeId: string) => exclusive(id, '登入�
   });
 });
 
-const fillRequest = (app: Application) => ({ applicationId: app.id, forms: neededForms(published().config, evalApp(app)), values: app.values });
+const fillRequest = (app: Application) => ({ applicationId: app.id, forms: neededForms(published().config, evalApp(app)), values: app.values, skipFormIds: app.skippedForms ?? [] });
+
+/** 申請人跳過某張表單的代填，改由申請連結自行填寫。至少保留一張由代填處理。 */
+export function skipForm(id: string, formId: string) {
+  const app = getApp(id);
+  if (!app?.fill || !['filling', 'fillFailed'].includes(app.status)) return;
+  const form = app.fill.forms.find((f) => f.formId === formId);
+  if (!form || form.state === 'saved' || form.state === 'skipped') return;
+  if (app.fill.forms.filter((f) => f.state !== 'skipped').length <= 1) return toast('至少要保留一張表單由代填處理。', 'error');
+  patchApp(id, (a) => {
+    a.skippedForms = [...new Set([...(a.skippedForms ?? []), formId])];
+    const f = a.fill?.forms.find((x) => x.formId === formId);
+    if (f) f.state = 'skipped';
+    // 失敗的正是這張表單時，錯誤一併排除，重試即可繼續
+    if (a.fill?.error?.formId === formId) a.fill.error = { code: 'UNEXPECTED', message: `已跳過「${form.formName}」，重試即可繼續代填其他表單。` };
+  });
+  services.formFill.skip(id, formId);
+  audit(id, { action: '跳過代填', result: 'info', detail: `${form.formName}，改由申請人於申請系統自行填寫` });
+}
 
 export const startFill = (id: string) => exclusive(id, '代填與暫存', async () => {
   const app = getApp(id);

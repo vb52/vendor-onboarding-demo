@@ -8,7 +8,7 @@ export const STATUS_LABEL: Record<AppStatus, string> = {
 };
 export const STATUS_NEXT: Record<AppStatus, string> = {
   needInfo: '補齊缺少的欄位或附件', preApproval: '取得主管同意', readyConfirm: '確認申請摘要', awaitLogin: '登入申請系統',
-  filling: '等待代填完成', fillFailed: '重試或轉人工處理', draftSaved: '確認文件更新內容', awaitReview: '檢查草稿並自行送出',
+  filling: '等待代填完成', fillFailed: '重試或轉人工處理', draftSaved: '確認文件更新內容', awaitReview: '檢查草稿後到申請系統送出',
   submitted: '等候既有簽核流程', manual: '由維運窗口協助處理',
 };
 export const NEED_LABEL: Record<ItemNeed, string> = { needed: '需要辦理', notNeeded: '不需辦理', undecided: '待判斷' };

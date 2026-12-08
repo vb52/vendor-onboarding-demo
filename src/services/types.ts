@@ -31,6 +31,8 @@ export interface FillRequest {
   applicationId: string;
   forms: { system: SystemConfig; form: FormConfig }[];
   values: FieldValues;
+  /** 申請人選擇跳過的表單：不代填、不建立草稿 */
+  skipFormIds?: string[];
 }
 export interface FormFillService {
   /** 本人於申請系統登入。只接收員編，不處理密碼。 */
@@ -41,6 +43,8 @@ export interface FormFillService {
   saveDraft(req: FillRequest): Promise<Result<PortalDraft[]>>;
   /** 僅由申請人的明確操作觸發 */
   submit(applicationId: string): Promise<Result<Record<string, string>>>;
+  /** 代填進行中跳過某張表單。尚未開始或正在填寫的表單停止處理，不建立草稿。 */
+  skip(applicationId: string, formId: string): void;
 }
 
 export interface DocumentRequest { applicationId: string; rowKey: string; config: ConfluenceConfig; tokens: TokenContext; event: FlowEvent }

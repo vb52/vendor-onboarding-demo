@@ -66,6 +66,41 @@ describe('申請流程', () => {
     expect(app().drafts.map((d) => d.draftNo).slice(0, 3)).toEqual(before);
     expect(app().fill?.forms.filter((f) => f.reused)).toHaveLength(3);
   });
+  it('代填中跳過表單：不建立草稿，其他表單照常暫存，送出不含跳過的表單', async () => {
+    await toLogin(1); await flow.login(id(), 'E10234');
+    const running = flow.startFill(id());
+    const forms = app().fill!.forms;
+    expect(forms).toHaveLength(4);
+    const skipped = forms.at(-1)!;
+    flow.skipForm(id(), skipped.formId);
+    await running;
+    expect(app().status).toBe('draftSaved');
+    expect(app().fill!.forms.find((f) => f.formId === skipped.formId)?.state).toBe('skipped');
+    expect(app().drafts.map((d) => d.formId)).not.toContain(skipped.formId);
+    expect(draftCount()).toBe(3);
+    await flow.confirmDocUpdate(id(), app().docRuns.at(-1)!.id);
+    await flow.submitApplication(id());
+    expect(Object.keys(app().submission!.receipts)).not.toContain(skipped.formId);
+  });
+  it('代填失敗後跳過該表單，重試會繼續且維持跳過；至少保留一張', async () => {
+    await toLogin(1); await flow.login(id(), 'E10234');
+    flow.armFault('saveFailure');
+    await flow.startFill(id());
+    expect(app().status).toBe('fillFailed');
+    const failed = app().fill!.forms.find((f) => f.state === 'failed')!;
+    flow.skipForm(id(), failed.formId);
+    expect(app().fill!.error?.formId).toBeUndefined();
+    await flow.startFill(id());
+    expect(app().status).toBe('draftSaved');
+    expect(app().fill!.forms.find((f) => f.formId === failed.formId)?.state).toBe('skipped');
+    expect(app().drafts).toHaveLength(3);
+    // 已暫存的表單不能跳過；最後一張不能跳過
+    await toLogin(0); await flow.login(id(), 'E10234');
+    const run = flow.startFill(id());
+    for (const f of app().fill!.forms) flow.skipForm(id(), f.formId);
+    await run;
+    expect(app().drafts.length).toBeGreaterThanOrEqual(1);
+  });
   it('欄位未通過可就地修正，轉人工後也能恢復', async () => {
     await toLogin(); await flow.login(id(), 'E10234');
     flow.armFault('validation');

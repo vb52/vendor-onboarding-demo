@@ -65,7 +65,7 @@ export interface FillFormProgress {
   formName: string;
   systemName: string;
   fields: { fieldId: string; target: string; value: string; state: 'pending' | 'filling' | 'done' | 'error' }[];
-  state: 'pending' | 'filling' | 'saving' | 'saved' | 'failed';
+  state: 'pending' | 'filling' | 'saving' | 'saved' | 'failed' | 'skipped';
   draftNo?: string;
   /** 重試時沿用既有草稿 */
   reused?: boolean;
@@ -149,6 +149,8 @@ export interface Application {
   session?: { employeeId: string; name: string; at: string };
   loginError?: ServiceError;
   fill?: FillRun;
+  /** 申請人選擇跳過代填、改由申請系統自行填寫的表單 */
+  skippedForms?: string[];
   drafts: PortalDraft[];
   docRuns: DocRun[];
   notifications: SentNotification[];

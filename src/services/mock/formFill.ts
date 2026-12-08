@@ -5,6 +5,9 @@ import type { FillRequest, FormFillService } from '../types';
 import { backend, faults, wait } from './backend';
 
 const keyOf = (appId: string, formId: string) => `${appId}:${formId}`;
+/** 代填進行中被跳過的表單，依申請分組 */
+const skipping = new Map<string, Set<string>>();
+const isSkipped = (appId: string, formId: string) => !!skipping.get(appId)?.has(formId);
 
 /** 申請系統自身的欄位檢查，與前端檢查分開 */
 function portalReject(fieldId: string, target: string, value: string): string | null {
@@ -27,9 +30,10 @@ function upsertDraft(req: FillRequest, index: number): { draft: PortalDraft; reu
   return { draft, reused: !!existing };
 }
 
-/** 條件變更後不再需要的草稿要作廢，避免一併送出 */
+/** 條件變更後不再需要、或已跳過的草稿要作廢，避免一併送出 */
 function dropUnneeded(req: FillRequest) {
-  const keep = new Set(req.forms.map((f) => keyOf(req.applicationId, f.form.id)));
+  const skip = new Set(req.skipFormIds);
+  const keep = new Set(req.forms.filter((f) => !skip.has(f.form.id)).map((f) => keyOf(req.applicationId, f.form.id)));
   backend.write((d) => {
     for (const k of Object.keys(d.drafts)) if (k.startsWith(`${req.applicationId}:`) && !keep.has(k)) delete d.drafts[k];
   });
@@ -54,22 +58,37 @@ export const mockFormFill: FormFillService = {
       progress[i].state = 'failed'; emit();
       return { ok: false as const, error: { ...error, formId: progress[i].formId } };
     };
+    skipping.set(req.applicationId, new Set(req.skipFormIds));
+    const skipped = (i: number) => {
+      if (!isSkipped(req.applicationId, progress[i].formId)) return false;
+      progress[i].state = 'skipped';
+      for (const f of progress[i].fields) if (f.state !== 'done') f.state = 'pending';
+      emit();
+      return true;
+    };
     dropUnneeded(req);
+    for (let i = 0; i < progress.length; i++) if (isSkipped(req.applicationId, progress[i].formId)) progress[i].state = 'skipped';
     emit();
 
     const drafts: PortalDraft[] = [];
     for (let i = 0; i < progress.length; i++) {
       const form = progress[i];
+      if (skipped(i)) continue;
       form.state = 'filling';
+      let stop = false;
       for (const f of form.fields) {
+        if (skipped(i)) { stop = true; break; }
         f.state = 'filling'; emit(); await wait(170);
+        if (skipped(i)) { stop = true; break; }
         const isLast = f === form.fields[form.fields.length - 1];
         const reason = portalReject(f.fieldId, f.target, f.value)
           ?? (isLast && faults.consume('validation') ? `申請系統回覆：「${f.target}」未通過必填檢查，請重新確認` : null);
         if (reason) { f.state = 'error'; return fail(i, { code: 'VALIDATION', message: reason, fieldId: f.fieldId }); }
         f.state = 'done'; emit();
       }
+      if (stop) continue;
       form.state = 'saving'; emit(); await wait(500);
+      if (skipped(i)) continue;
       // 在最後一張表單失敗，前面已存的草稿可用來展示重試不重複建立
       if (i === progress.length - 1 && faults.consume('saveFailure')) return fail(i, { code: 'SAVE_FAILED', message: '申請系統暫存失敗，伺服器未回覆草稿編號。' });
       const { draft, reused } = upsertDraft(req, i);
@@ -77,16 +96,24 @@ export const mockFormFill: FormFillService = {
       Object.assign(form, { state: 'saved', draftNo: draft.draftNo, reused });
       emit();
     }
+    skipping.delete(req.applicationId);
     return { ok: true, data: drafts };
+  },
+
+  skip(applicationId, formId) {
+    skipping.get(applicationId)?.add(formId);
+    backend.write((d) => { delete d.drafts[keyOf(applicationId, formId)]; });
   },
 
   async saveDraft(req) {
     await wait(500);
-    for (const { form } of req.forms) for (const m of form.mappings) {
+    const skip = new Set(req.skipFormIds);
+    const forms = req.forms.filter((f) => !skip.has(f.form.id));
+    for (const { form } of forms) for (const m of form.mappings) {
       const reason = portalReject(m.fieldId, m.target, valueText(req.values[m.fieldId]));
       if (reason) return { ok: false, error: { code: 'VALIDATION', message: reason, fieldId: m.fieldId, formId: form.id } };
     }
-    return { ok: true, data: req.forms.map((_, i) => upsertDraft(req, i).draft) };
+    return { ok: true, data: forms.map(({ form }) => upsertDraft(req, req.forms.findIndex((f) => f.form.id === form.id)).draft) };
   },
 
   async submit(applicationId) {
