@@ -8,7 +8,7 @@ export const fieldTypes = ['text', 'email', 'phone', 'date', 'select', 'boolean'
 export const fieldGroups = ['vendor', 'period', 'needs', 'applicant', 'files'] as const;
 export const conditionOps = ['eq', 'neq', 'filled', 'empty'] as const;
 export const flowEvents = ['draftSaved', 'submitted'] as const;
-export const notificationTriggers = ['preApprovalRequired', 'draftSaved', 'submitted'] as const;
+export const notificationTriggers = ['preApprovalRequired', 'draftSaved', 'submitted', 'cancelled'] as const;
 export const recipientTypes = ['applicant', 'manager', 'vendorPerson', 'fixed'] as const;
 export const channels = ['teams', 'email'] as const;
 

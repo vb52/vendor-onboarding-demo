@@ -11,7 +11,7 @@ import { evaluate, evaluationSignature, neededForms } from '../domain/rules';
 import { buildTokens } from '../domain/template';
 import type { Application, AppStatus, Attachment, Card, FaultType, FieldValues, ItemId, Message, SentNotification } from '../domain/types';
 import { isFiles, valueText } from '../domain/values';
-import { canMove, collectStatus, isEditable } from '../domain/workflow';
+import { canCancel, canMove, collectStatus, isEditable } from '../domain/workflow';
 import { services } from '../services';
 import { backend, faults } from '../services/mock/backend';
 import { getApp, initialState, log, patchApp, published, toast, useStore } from './store';
@@ -151,7 +151,7 @@ export async function resume(id: string) {
   if (app.status === 'draftSaved') {
     if (!app.docRuns.some((r) => ['pending', 'failed'].includes(r.phase))) await exclusive(id, '接續流程', () => afterDraftSaved(id));
   } else if (app.status === 'awaitReview') {
-    if (!has('review')) say(id, 'agent', '草稿已準備好，請檢查後自行送出。', { type: 'review' });
+    if (!has('review')) say(id, 'agent', '草稿已暫存，尚未送出。請檢查後開啟申請連結，在申請系統內確認送出。', { type: 'review' });
   } else if (app.status === 'submitted') {
     await exclusive(id, '接續流程', () => afterSubmitted(id));
   } else if (PROMPTED.includes(app.status) && (!last || last.from === 'user' || !last.card)) {
@@ -194,7 +194,7 @@ const onlyChanged = (app: Application, patch: FieldValues): FieldValues =>
 export async function updateValues(id: string, patch: FieldValues, source: 'card' | 'summary' | 'chat') {
   const app = getApp(id);
   if (!app) return;
-  if (!isEditable(app.status)) return toast(app.status === 'submitted' ? '申請已送出，資料不能再修改。' : '代填進行中，完成後再修改。', 'error');
+  if (!isEditable(app.status)) return toast(app.status === 'submitted' ? '申請已送出，資料不能再修改。' : app.status === 'cancelled' ? '申請已取消，資料不能再修改。' : '代填進行中，完成後再修改。', 'error');
   const changed = onlyChanged(app, patch);
   if (!Object.keys(changed).length) return;
   patchApp(id, (a) => {
@@ -223,7 +223,7 @@ export async function sendText(text: string) {
     return reprompt();
   }
   if (!isEditable(app.status)) {
-    return say(id, 'agent', app.status === 'submitted' ? '這件申請已經送出，我不能再改內容。需要調整時，請依既有簽核流程辦理。' : '代填正在進行，完成後再告訴我要改什麼。');
+    return say(id, 'agent', app.status === 'submitted' ? '這件申請已經送出，我不能再改內容。需要調整時，請依既有簽核流程辦理。' : app.status === 'cancelled' ? '這件申請已取消，不能再修改。' : '代填正在進行，完成後再告訴我要改什麼。');
   }
   if (!Object.keys(onlyChanged(app, r.updates)).length) {
     say(id, 'agent', '這些資料和目前的內容相同，不需要更新。');
@@ -315,7 +315,25 @@ export const login = (id: string, employeeId: string) => exclusive(id, '登入�
   });
 });
 
-const fillRequest = (app: Application) => ({ applicationId: app.id, forms: neededForms(published().config, evalApp(app)), values: app.values });
+const fillRequest = (app: Application) => ({ applicationId: app.id, forms: neededForms(published().config, evalApp(app)), values: app.values, skipFormIds: app.skippedForms ?? [] });
+
+/** 申請人跳過某張表單的代填，改由申請連結自行填寫。至少保留一張由代填處理。 */
+export function skipForm(id: string, formId: string) {
+  const app = getApp(id);
+  if (!app?.fill || !['filling', 'fillFailed'].includes(app.status)) return;
+  const form = app.fill.forms.find((f) => f.formId === formId);
+  if (!form || form.state === 'saved' || form.state === 'skipped') return;
+  if (app.fill.forms.filter((f) => f.state !== 'skipped').length <= 1) return toast('至少要保留一張表單由代填處理。', 'error');
+  patchApp(id, (a) => {
+    a.skippedForms = [...new Set([...(a.skippedForms ?? []), formId])];
+    const f = a.fill?.forms.find((x) => x.formId === formId);
+    if (f) f.state = 'skipped';
+    // 失敗的正是這張表單時，錯誤一併排除，重試即可繼續
+    if (a.fill?.error?.formId === formId) a.fill.error = { code: 'UNEXPECTED', message: `已跳過「${form.formName}」，重試即可繼續代填其他表單。` };
+  });
+  services.formFill.skip(id, formId);
+  audit(id, { action: '跳過代填', result: 'info', detail: `${form.formName}，改由申請人於申請系統自行填寫` });
+}
 
 export const startFill = (id: string) => exclusive(id, '代填與暫存', async () => {
   const app = getApp(id);
@@ -452,6 +470,44 @@ async function finishDraftStage(id: string) {
 }
 
 // ───────── 通知 ─────────
+
+// ───────── 取消 ─────────
+
+/** 申請人取消申請。尚未送出：作廢草稿；已送出：向申請系統撤回並通知主管。 */
+export async function cancelApplication(id: string, reason: string): Promise<boolean> {
+  const app = getApp(id);
+  if (!app || !canCancel(app.status)) return false;
+  if (isRunning(id) || get().thinking[id]) { toast('目前有步驟正在執行，完成後再取消。', 'error'); return false; }
+  let done = false;
+  await exclusive(id, '取消申請', async () => {
+    const fromStatus = getApp(id)!.status;
+    const r = await services.formFill.cancel(id);
+    if (!r.ok) {
+      audit(id, { action: '取消申請', result: 'failed', detail: '申請維持原狀', error: r.error.message });
+      return toast(r.error.message, 'error');
+    }
+    const withdrawn = r.data;
+    const why = reason.trim();
+    patchApp(id, (a) => {
+      a.cancellation = { at: new Date().toISOString(), by: PEOPLE.applicant.name, reason: why, fromStatus, withdrawn };
+      a.status = 'cancelled';
+      for (const d of a.docRuns) if (d.phase === 'pending' || d.phase === 'failed') d.phase = 'superseded';
+      a.messages.push(
+        message('user', why ? `取消這件申請。原因：${why}` : '取消這件申請。'),
+        message('agent', withdrawn.length ? `已向申請系統撤回 ${withdrawn.join('、')}，這件申請已取消。` : '這件申請已取消，暫存的草稿已作廢。', { type: 'cancelled' }),
+      );
+    });
+    audit(id, {
+      action: '取消申請', result: 'success',
+      detail: `${withdrawn.length ? `撤回 ${withdrawn.join('、')}` : '作廢暫存草稿'}${why ? `；原因：${why}` : ''}`,
+    });
+    done = true;
+    // 主管只有在送出後才會收到簽核通知，因此只在撤回時通知取消
+    if (fromStatus === 'submitted') await dispatch(id, 'cancelled');
+  });
+  if (done) toast('申請已取消。');
+  return done;
+}
 
 function resolveRecipient(app: Application, n: NotificationConfig) {
   const v = (k: string) => valueText(app.values[k]);

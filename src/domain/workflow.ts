@@ -13,6 +13,7 @@ export const TRANSITIONS: Record<AppStatus, AppStatus[]> = {
   awaitReview: ['submitted', 'needInfo', 'preApproval', 'readyConfirm'],
   manual: ['needInfo', 'preApproval', 'readyConfirm'],
   submitted: [],
+  cancelled: [],
 };
 export const canMove = (from: AppStatus, to: AppStatus) => from === to || TRANSITIONS[from].includes(to);
 
@@ -22,7 +23,9 @@ export function collectStatus(e: Evaluation, consent: Application['consent']): A
   if (e.consentRequired && consent !== 'granted') return 'preApproval';
   return 'readyConfirm';
 }
-export const isEditable = (s: AppStatus) => s !== 'filling' && s !== 'submitted';
+export const isEditable = (s: AppStatus) => s !== 'filling' && s !== 'submitted' && s !== 'cancelled';
+/** 代填進行中不能取消，其他尚未取消的申請都可以（已送出時會撤回） */
+export const canCancel = (s: AppStatus) => s !== 'filling' && s !== 'cancelled';
 
 export const STEPS = ['蒐集資料', '確認項目', '本人登入', '代填暫存', '文件與通知', '檢查送出'] as const;
 export function stepIndex(app: Application): number {
@@ -34,6 +37,7 @@ export function stepIndex(app: Application): number {
     case 'draftSaved': return 4;
     case 'awaitReview': return 5;
     case 'submitted': return 6;
+    case 'cancelled': return -1;
   }
 }
 
@@ -41,6 +45,7 @@ export function stepIndex(app: Application): number {
 export function itemProgress(app: Application, d: ItemDecision): { status: string; next: string; done: boolean } {
   const p = (status: string, next: string, done = false) => ({ status, next, done });
   if (d.need === 'notNeeded') return p('免辦', '無');
+  if (app.status === 'cancelled') return p('已取消', '無');
   if (d.need === 'undecided') return p('待判斷', '先補齊判斷所需資料');
   if (itemById(d.itemId)?.mode === 'manual') {
     if (app.manualDone[d.itemId]) return p('已完成', '無', true);
@@ -48,6 +53,7 @@ export function itemProgress(app: Application, d: ItemDecision): { status: strin
     return p('人工待辦', '請供應商同仁完成查核並回報');
   }
   const form = app.fill?.forms.find((f) => f.itemId === d.itemId);
+  if (form?.state === 'skipped' && app.status !== 'needInfo' && app.status !== 'readyConfirm' && app.status !== 'preApproval') return p('已跳過代填', '由申請連結自行填寫並送出');
   switch (app.status) {
     case 'submitted': return p('已由本人送出', '等候既有簽核', true);
     case 'manual': return p(form?.state === 'saved' ? '已暫存' : '需要人工處理', '由維運窗口協助');

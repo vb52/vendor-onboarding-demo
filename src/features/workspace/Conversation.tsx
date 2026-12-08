@@ -10,10 +10,10 @@ import { ConfirmCard, ConsentCard, ItemsCard, ManualCard } from './cards/Decisio
 import { DocCard } from './cards/DocCard';
 import { NotifyCard } from './cards/NotifyCard';
 import { FillCard, LoginCard } from './cards/PortalCards';
-import { ReviewCard, SubmittedCard } from './cards/ReviewCards';
+import { CancelledCard, ReviewCard, SubmittedCard } from './cards/ReviewCards';
 
 /** 這些卡片代表「目前要做的事」，只有最後一張可操作 */
-const ACTIONABLE = ['collect', 'consent', 'confirm', 'login', 'fill', 'review', 'submitted', 'manual'];
+const ACTIONABLE = ['collect', 'consent', 'confirm', 'login', 'fill', 'review', 'submitted', 'manual', 'cancelled'];
 
 /** 找出最近一批訊息的開頭。前後相隔很短的訊息視為同一批，從頭讀起才不會漏看。 */
 const BATCH_GAP_MS = 2500;
@@ -38,6 +38,7 @@ function CardView({ app, evaluation, message, live, latestItems }: { app: Applic
     case 'review': return <ReviewCard app={app} live={live} />;
     case 'submitted': return <SubmittedCard app={app} evaluation={evaluation} />;
     case 'manual': return <ManualCard app={app} live={live} />;
+    case 'cancelled': return <CancelledCard app={app} />;
   }
 }
 
@@ -73,7 +74,7 @@ export function Conversation({ app, evaluation }: { app: Application; evaluation
           {thinking && <div className="typing" role="status"><i /><i /><i /><span className="sr-only">整理中</span></div>}
         </div>
       </div>
-      <div className="chat-foot">{below && <button type="button" className="to-latest" onClick={() => box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' })}><ArrowDown size={15} />下方還有內容</button>}<Composer onSend={sendText} busy={thinking} placeholder={app.status === 'submitted' ? '可以詢問目前進度' : '補充或修改資料，例如「桌次改為 B-15」，也可以問「還缺什麼」'} /></div>
+      <div className="chat-foot">{below && <button type="button" className="to-latest" onClick={() => box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' })}><ArrowDown size={15} />下方還有內容</button>}<Composer onSend={sendText} busy={thinking} placeholder={app.status === 'cancelled' ? '這件申請已取消' : app.status === 'submitted' ? '可以詢問目前進度' : '補充或修改資料，例如「桌次改為 B-15」，也可以問「還缺什麼」'} /></div>
     </>
   );
 }

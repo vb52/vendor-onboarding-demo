@@ -49,7 +49,7 @@ export interface Evaluation {
 
 export type AppStatus =
   | 'needInfo' | 'preApproval' | 'readyConfirm' | 'awaitLogin' | 'filling' | 'fillFailed'
-  | 'draftSaved' | 'awaitReview' | 'submitted' | 'manual';
+  | 'draftSaved' | 'awaitReview' | 'submitted' | 'manual' | 'cancelled';
 
 export type FaultType = 'none' | 'loginTimeout' | 'validation' | 'saveFailure';
 export interface ServiceError {
@@ -65,7 +65,7 @@ export interface FillFormProgress {
   formName: string;
   systemName: string;
   fields: { fieldId: string; target: string; value: string; state: 'pending' | 'filling' | 'done' | 'error' }[];
-  state: 'pending' | 'filling' | 'saving' | 'saved' | 'failed';
+  state: 'pending' | 'filling' | 'saving' | 'saved' | 'failed' | 'skipped';
   draftNo?: string;
   /** 重試時沿用既有草稿 */
   reused?: boolean;
@@ -124,7 +124,8 @@ export type Card =
   | { type: 'notify'; ids: string[] }
   | { type: 'review' }
   | { type: 'submitted' }
-  | { type: 'manual' };
+  | { type: 'manual' }
+  | { type: 'cancelled' };
 
 export interface Message {
   id: string;
@@ -149,6 +150,8 @@ export interface Application {
   session?: { employeeId: string; name: string; at: string };
   loginError?: ServiceError;
   fill?: FillRun;
+  /** 申請人選擇跳過代填、改由申請系統自行填寫的表單 */
+  skippedForms?: string[];
   drafts: PortalDraft[];
   docRuns: DocRun[];
   notifications: SentNotification[];
@@ -158,6 +161,8 @@ export interface Application {
   signature: string;
   /** 送出當下的判斷結果。送出後即使規則改版也不變動。 */
   submission?: { at: string; by: string; configVersion: number; receipts: Record<string, string>; evaluation: Evaluation };
+  /** 申請人取消申請。已送出時一併撤回申請單。 */
+  cancellation?: { at: string; by: string; reason: string; fromStatus: AppStatus; withdrawn: string[] };
 }
 
 export interface AuditEntry {

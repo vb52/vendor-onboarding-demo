@@ -66,6 +66,73 @@ describe('申請流程', () => {
     expect(app().drafts.map((d) => d.draftNo).slice(0, 3)).toEqual(before);
     expect(app().fill?.forms.filter((f) => f.reused)).toHaveLength(3);
   });
+  it('代填中跳過表單：不建立草稿，其他表單照常暫存，送出不含跳過的表單', async () => {
+    await toLogin(1); await flow.login(id(), 'E10234');
+    const running = flow.startFill(id());
+    const forms = app().fill!.forms;
+    expect(forms).toHaveLength(4);
+    const skipped = forms.at(-1)!;
+    flow.skipForm(id(), skipped.formId);
+    await running;
+    expect(app().status).toBe('draftSaved');
+    expect(app().fill!.forms.find((f) => f.formId === skipped.formId)?.state).toBe('skipped');
+    expect(app().drafts.map((d) => d.formId)).not.toContain(skipped.formId);
+    expect(draftCount()).toBe(3);
+    await flow.confirmDocUpdate(id(), app().docRuns.at(-1)!.id);
+    await flow.submitApplication(id());
+    expect(Object.keys(app().submission!.receipts)).not.toContain(skipped.formId);
+  });
+  it('代填失敗後跳過該表單，重試會繼續且維持跳過；至少保留一張', async () => {
+    await toLogin(1); await flow.login(id(), 'E10234');
+    flow.armFault('saveFailure');
+    await flow.startFill(id());
+    expect(app().status).toBe('fillFailed');
+    const failed = app().fill!.forms.find((f) => f.state === 'failed')!;
+    flow.skipForm(id(), failed.formId);
+    expect(app().fill!.error?.formId).toBeUndefined();
+    await flow.startFill(id());
+    expect(app().status).toBe('draftSaved');
+    expect(app().fill!.forms.find((f) => f.formId === failed.formId)?.state).toBe('skipped');
+    expect(app().drafts).toHaveLength(3);
+    // 已暫存的表單不能跳過；最後一張不能跳過
+    await toLogin(0); await flow.login(id(), 'E10234');
+    const run = flow.startFill(id());
+    for (const f of app().fill!.forms) flow.skipForm(id(), f.formId);
+    await run;
+    expect(app().drafts.length).toBeGreaterThanOrEqual(1);
+  });
+  it('送出前取消：草稿作廢、不通知主管、不能再修改', async () => {
+    await toReview(1);
+    expect(draftCount()).toBe(4);
+    const sent = app().notifications.length;
+    expect(await flow.cancelApplication(id(), '廠商延後進駐')).toBe(true);
+    expect(app().status).toBe('cancelled');
+    expect(app().cancellation).toMatchObject({ reason: '廠商延後進駐', fromStatus: 'awaitReview', withdrawn: [] });
+    expect(draftCount()).toBe(0);
+    expect(app().notifications).toHaveLength(sent);
+    const values = app().values;
+    await flow.updateValues(id(), { desk: 'Z-99' }, 'summary');
+    expect(app().values).toEqual(values);
+    await flow.submitApplication(id());
+    expect(app().status).toBe('cancelled');
+    expect(await flow.cancelApplication(id(), '')).toBe(false);
+  });
+  it('送出後取消：撤回申請單並通知主管', async () => {
+    await toReview(); await flow.submitApplication(id());
+    const receipts = Object.values(app().submission!.receipts);
+    expect(await flow.cancelApplication(id(), '')).toBe(true);
+    expect(app().cancellation?.withdrawn).toEqual(receipts);
+    expect(backend.read().receipts[id()]).toBeUndefined();
+    const notices = app().notifications.filter((n) => n.trigger === 'cancelled');
+    expect(notices.map((n) => [n.channel, n.recipientName, n.result])).toEqual([['teams', '李承翰', 'sent'], ['email', '李承翰', 'sent']]);
+  });
+  it('代填進行中不能取消', async () => {
+    await toLogin(); await flow.login(id(), 'E10234');
+    const run = flow.startFill(id());
+    expect(await flow.cancelApplication(id(), '')).toBe(false);
+    await run;
+    expect(app().status).not.toBe('cancelled');
+  });
   it('欄位未通過可就地修正，轉人工後也能恢復', async () => {
     await toLogin(); await flow.login(id(), 'E10234');
     flow.armFault('validation');

@@ -1,4 +1,4 @@
-import { Check, CircleAlert, ExternalLink, FileCheck2 } from 'lucide-react';
+import { Check, CircleAlert, ExternalLink, FileCheck2, SkipForward } from 'lucide-react';
 import { useState } from 'react';
 import { BrowserFrame } from '../../../components/BrowserFrame';
 import { Button, Modal, cx } from '../../../components/ui';
@@ -6,9 +6,9 @@ import { PEOPLE } from '../../../config/people';
 import { evaluate, neededForms } from '../../../domain/rules';
 import type { Application } from '../../../domain/types';
 import { fieldOptions, valueText } from '../../../domain/values';
-import { escalate, fixAndRetry, login, startFill } from '../../../store/flow';
+import { escalate, fixAndRetry, login, skipForm, startFill } from '../../../store/flow';
 import { getApp, usePublished } from '../../../store/store';
-import { ApplyLinks } from './ApplyLinks';
+import { ApplyLinks, SubmitLinks } from './ApplyLinks';
 
 function LoginWindow({ app, url, system, onClose }: { app: Application; url: string; system: string; onClose: () => void }) {
   const [employeeId, setEmployeeId] = useState('');
@@ -83,13 +83,15 @@ function FillError({ app }: { app: Application }) {
   );
 }
 
-const FORM_STATE = { pending: '等待中', filling: '代填中', saving: '暫存中', saved: '已暫存', failed: '未完成' } as const;
+const FORM_STATE = { pending: '等待中', filling: '代填中', saving: '暫存中', saved: '已暫存', failed: '未完成', skipped: '已跳過' } as const;
 
 export function FillCard({ app, live }: { app: Application; live: boolean }) {
   const run = app.fill;
   if (!run) return null;
-  const all = run.forms.flatMap((f) => f.fields);
+  const all = run.forms.filter((f) => f.state !== 'skipped').flatMap((f) => f.fields);
   const done = all.filter((f) => f.state === 'done').length;
+  const active = run.forms.filter((f) => f.state !== 'skipped').length;
+  const canSkip = (state: string) => live && active > 1 && (app.status === 'filling' ? state === 'pending' || state === 'filling' : app.status === 'fillFailed' && state !== 'saved' && state !== 'skipped');
   return (
     <div className="card">
       <div className="card-title"><h3>{app.status === 'filling' ? 'Power Automate 代填中' : run.error ? 'Power Automate 代填未完成' : 'Power Automate 代填完成'}</h3><span className="muted">{done} / {all.length} 個欄位</span></div>
@@ -100,10 +102,17 @@ export function FillCard({ app, live }: { app: Application; live: boolean }) {
           return (
             <li key={f.formId} className={`fill-${f.state}`}>
               <div className="fill-head">
-                <span className="fill-icon" aria-hidden>{f.state === 'saved' ? <FileCheck2 size={18} /> : f.state === 'failed' ? <CircleAlert size={18} /> : f.state !== 'pending' && app.status === 'filling' ? <span className="spinner" /> : <i />}</span>
+                <span className="fill-icon" aria-hidden>{f.state === 'saved' ? <FileCheck2 size={18} /> : f.state === 'failed' ? <CircleAlert size={18} /> : f.state === 'skipped' ? <SkipForward size={17} /> : f.state !== 'pending' && app.status === 'filling' ? <span className="spinner" /> : <i />}</span>
                 <strong>{f.formName}</strong>
                 <span className="fill-state">{FORM_STATE[f.state]}{f.draftNo && ` ${f.draftNo}`}{f.reused && <em>沿用草稿</em>}</span>
+                {canSkip(f.state) && <Button small variant="ghost" icon={<SkipForward size={15} />} aria-label={`跳過${f.formName}`} onClick={() => skipForm(app.id, f.formId)}>跳過</Button>}
               </div>
+              {f.state === 'skipped' && (
+                <div className="fill-skip-note">
+                  <p className="help">已跳過自動代填，不會建立草稿。請由下方連結到申請系統自行填寫並送出。</p>
+                  <ApplyLinks app={app} formIds={[f.formId]} />
+                </div>
+              )}
               {open && <dl className="fill-fields">{f.fields.map((x) => (
                 <div key={x.fieldId} className={cx(`ff-${x.state}`)}><dt>{x.target}</dt><dd>{x.state === 'pending' ? '' : x.value || '（空白）'}</dd></div>
               ))}</dl>}
@@ -112,6 +121,8 @@ export function FillCard({ app, live }: { app: Application; live: boolean }) {
         })}
       </ul>
       {live && app.status === 'fillFailed' && run.error && <FillError key={run.attempt} app={app} />}
+      {/* 確認文件期間在這裡提醒；進入檢查步驟後改由「待本人檢查」卡顯示，避免重複 */}
+      {app.status === 'draftSaved' && !run.error && <SubmitLinks app={app} />}
     </div>
   );
 }
