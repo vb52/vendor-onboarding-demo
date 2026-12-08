@@ -67,6 +67,7 @@ export const mockAgent: AgentService = {
   async interpret(text, ctx) {
     await wait(500);
     const { app, config, evaluation } = ctx;
+    if (app.status === 'cancelled') return { updates: {}, reply: '這件申請已取消，不能再修改或送出。需要時請新增一件進駐申請。' };
     if (/(還?缺|少)(什麼|哪些|了什麼)|要補/.test(text)) return { updates: {}, reply: evaluation.missing.length ? `目前還缺：${missingLabels(ctx)}。` : '資料都齊了，沒有缺件。' };
     if (/連結|網址/.test(text) && !/[：:]/.test(text)) {
       if (app.status === 'preApproval') return { updates: {}, reply: '這件要先取得主管同意，同意後我就把申請連結給你。' };

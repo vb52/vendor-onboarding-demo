@@ -92,6 +92,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   notifications: [
     { id: 'n-draft', name: '暫存完成，提醒申請人檢查', enabled: true, channels: ['teams', 'email'], recipient: { type: 'applicant', value: '' }, trigger: 'draftSaved', subject: '{{personName}} 的進駐申請已暫存，請檢查後送出', body: '{{applicantName}} 您好：\n\n{{vendorName}} {{personName}} 的申請資料已代填並暫存，草稿編號 {{$draftNos}}。\n\n請開啟草稿確認內容，需要時可直接修改，確認後由您本人送出。' },
     { id: 'n-approve', name: '提醒主管依既有流程核准', enabled: true, channels: ['email', 'teams'], recipient: { type: 'manager', value: '' }, trigger: 'submitted', subject: '請核准 {{vendorName}} {{personName}} 的進駐申請', body: '{{manager}} 您好：\n\n{{applicantName}} 已送出 {{vendorName}} {{personName}} 的進駐申請。\n進駐期間：{{$period}}\n辦理項目：{{$items}}\n\n請依既有簽核流程登入申請系統審閱。\n\n本通知由 Power Automate 代 {{applicantName}} 發送。' },
+    { id: 'n-cancel', name: '申請取消，通知主管', enabled: true, channels: ['teams', 'email'], recipient: { type: 'manager', value: '' }, trigger: 'cancelled', subject: '{{vendorName}} {{personName}} 的進駐申請已取消', body: '{{manager}} 您好：\n\n{{applicantName}} 已取消 {{vendorName}} {{personName}} 的進駐申請（{{$applicationNo}}），送出的申請單已向申請系統撤回，不需再簽核。\n\n本通知由 Power Automate 代 {{applicantName}} 發送。' },
     { id: 'n-consent', name: '申請前徵詢主管同意', enabled: true, channels: ['teams', 'email'], recipient: { type: 'manager', value: '' }, trigger: 'preApprovalRequired', subject: '想先請您同意 {{personName}} 的進駐安排', body: '{{manager}} 您好：\n\n{{applicantName}} 準備為 {{vendorName}} {{personName}} 辦理進駐，期間為 {{$period}}。\n\n依規定需先取得您的同意，再進入申請系統填寫。\n\n本通知由 Power Automate 代 {{applicantName}} 發送。' },
   ],
 };

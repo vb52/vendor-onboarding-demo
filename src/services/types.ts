@@ -45,6 +45,8 @@ export interface FormFillService {
   submit(applicationId: string): Promise<Result<Record<string, string>>>;
   /** 代填進行中跳過某張表單。尚未開始或正在填寫的表單停止處理，不建立草稿。 */
   skip(applicationId: string, formId: string): void;
+  /** 申請人取消申請：作廢暫存草稿；已送出的申請單向申請系統撤回。回傳撤回的申請單號。 */
+  cancel(applicationId: string): Promise<Result<string[]>>;
 }
 
 export interface DocumentRequest { applicationId: string; rowKey: string; config: ConfluenceConfig; tokens: TokenContext; event: FlowEvent }

@@ -100,6 +100,16 @@ export const mockFormFill: FormFillService = {
     return { ok: true, data: drafts };
   },
 
+  async cancel(applicationId) {
+    await wait(700);
+    const withdrawn = Object.values(backend.read().receipts[applicationId] ?? {});
+    backend.write((d) => {
+      for (const k of Object.keys(d.drafts)) if (k.startsWith(`${applicationId}:`)) delete d.drafts[k];
+      delete d.receipts[applicationId];
+    });
+    return { ok: true, data: withdrawn };
+  },
+
   skip(applicationId, formId) {
     skipping.get(applicationId)?.add(formId);
     backend.write((d) => { delete d.drafts[keyOf(applicationId, formId)]; });

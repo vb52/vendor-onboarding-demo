@@ -110,7 +110,11 @@ try {
   });
   await step('我的申請與操作紀錄', async () => {
     await btn('我的申請').click(); await shot('14-apps');
-    await btn('操作紀錄').click(); await see('本人送出申請'); await shot('15-audit');
+    await page.getByRole('button', { name: /^取消申請/ }).first().click();
+    await see('會向申請系統撤回'); await page.getByLabel('取消原因（選填）').fill('廠商延後進駐'); await shot('14b-cancel');
+    await btn('確認取消申請').click(); await see('取消：廠商延後進駐');
+    await btn('已取消').click(); await shot('14c-cancelled');
+    await btn('操作紀錄').click(); await see('本人送出申請'); await see('取消申請'); await shot('15-audit');
   });
 
   await step('欄位未通過與轉人工', async () => {

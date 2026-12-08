@@ -1,8 +1,9 @@
-import { Check, CircleAlert, FileCheck2 } from 'lucide-react';
+import { Ban, Check, CircleAlert, FileCheck2 } from 'lucide-react';
 import { useState } from 'react';
 import { BrowserFrame } from '../../../components/BrowserFrame';
 import { ItemList } from '../../../components/ItemList';
 import { Button, Modal, Segmented, formatTime } from '../../../components/ui';
+import { STATUS_LABEL } from '../../../config/labels';
 import { itemById } from '../../../config/items';
 import type { Application, Evaluation } from '../../../domain/types';
 import { fieldOptions } from '../../../domain/values';
@@ -82,6 +83,18 @@ export function SubmittedCard({ app, evaluation }: { app: Application; evaluatio
       <div className="card-title"><h3><Check size={19} /> 已由本人送出</h3><span className="muted">{s.by}，{formatTime(s.at)}</span></div>
       <p>申請單號 {Object.values(s.receipts).join('、')}。接下來由主管在既有系統簽核，以下事項仍需人員辦理。</p>
       <ItemList app={app} evaluation={{ ...evaluation, items: evaluation.items.filter((i) => i.need === 'needed' && itemById(i.itemId)?.mode === 'manual') }} />
+    </div>
+  );
+}
+
+export function CancelledCard({ app }: { app: Application }) {
+  const c = app.cancellation;
+  if (!c) return null;
+  return (
+    <div className="card">
+      <div className="card-title"><h3><Ban size={19} /> 申請已取消</h3><span className="muted">{c.by}，{formatTime(c.at)}</span></div>
+      <p>{c.withdrawn.length ? `已向申請系統撤回 ${c.withdrawn.join('、')}，並通知主管不需再簽核。` : `取消時狀態為「${STATUS_LABEL[c.fromStatus]}」，暫存的草稿已作廢，不會送出。`}</p>
+      {c.reason && <p className="muted">取消原因：{c.reason}</p>}
     </div>
   );
 }
